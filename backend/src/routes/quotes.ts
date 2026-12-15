@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { prisma } from '../config/db.js';
+import { getStockByIdOrSymbol, getBars } from '../services/analysis.js';
+import { enrichBars } from '../services/quant.js';
+import { ensureStockQuotes } from '../services/stockSyncHelpers.js';
+const r=Router();
+const J=(v:any)=>JSON.parse(JSON.stringify(v,(_k:string,val:any)=>typeof val==='bigint'?val.toString():val));
+r.get('/:key',async(req,res)=>{ const s=await getStockByIdOrSymbol(req.params.key); if(!s) return res.status(404).json({error:'Stock not found'}); let bars=await getBars(s.id,2500); if(bars.length<30){ try{await ensureStockQuotes(s,1200); bars=await getBars(s.id,2500);}catch{ /* ignore fetch errors */ } } res.json(J({stock:s,bars:enrichBars(bars)})); });
+r.get('/rankings/top-gainers',async(req,res)=>{ const rows=await prisma.stock.findMany({where:{latestChangePct:{not:null}},orderBy:{latestChangePct:'desc'},take:20,include:{exchange:true,market:true}}); res.json(J(rows)); });
+r.get('/rankings/top-losers',async(req,res)=>{ const rows=await prisma.stock.findMany({where:{latestChangePct:{not:null}},orderBy:{latestChangePct:'asc'},take:20,include:{exchange:true,market:true}}); res.json(J(rows)); });
+r.get('/rankings/most-active',async(req,res)=>{ const rows=await prisma.stock.findMany({where:{latestAmount:{not:null}},orderBy:{latestAmount:'desc'},take:20,include:{exchange:true,market:true}}); res.json(J(rows)); });
+export default r;

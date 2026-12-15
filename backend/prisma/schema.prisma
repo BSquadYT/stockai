@@ -1,0 +1,386 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Exchange {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  nameCn    String
+  country   String   @default("CN")
+  timezone  String   @default("Asia/Shanghai")
+  currency  String   @default("CNY")
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  stocks    Stock[]
+  indexes   MarketIndex[]
+  markets   Market[]
+
+  @@map("exchanges")
+}
+
+model Market {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  nameCn     String
+  exchangeId String
+  exchange   Exchange @relation(fields: [exchangeId], references: [id])
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  stocks     Stock[]
+
+  @@map("markets")
+}
+
+model Stock {
+  id                String   @id @default(cuid())
+  code              String
+  symbol            String   @unique
+  nameCn            String
+  nameEn            String?
+  nameShort         String?
+  exchangeId        String
+  exchange          Exchange @relation(fields: [exchangeId], references: [id])
+  marketId          String
+  market            Market   @relation(fields: [marketId], references: [id])
+  industry          String?
+  industryCode      String?
+  listingDate       DateTime?
+  totalShares       BigInt?
+  floatShares       BigInt?
+  status            String   @default("ACTIVE")
+  statusReason      String?
+  headquarters      String?
+  website           String?
+  description       String?
+  businessScope     String?
+  mainProducts      String?
+  marketCap         Float?
+  peRatio           Float?
+  pbRatio           Float?
+  eps               Float?
+  bps               Float?
+  roe               Float?
+  roa               Float?
+  debtToEquity      Float?
+  currentRatio      Float?
+  grossMargin       Float?
+  netMargin         Float?
+  revenueGrowthYoY  Float?
+  profitGrowthYoY   Float?
+  latestPrice       Float?
+  latestChangePct   Float?
+  latestVolume      BigInt?
+  latestAmount      Float?
+  dataSource        String   @default("EASTMONEY")
+  lastDataUpdate    DateTime?
+  dataQuality       String   @default("UNKNOWN")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  dailyQuotes       DailyQuote[]
+  financials        FinancialStatement[]
+  newsLinks         NewsStock[]
+  watchlistItems    WatchlistItem[]
+  analysisResults   AnalysisResult[]
+  growthEstimates   GrowthEstimate[]
+
+  @@index([code])
+  @@index([nameCn])
+  @@index([exchangeId])
+  @@index([marketId])
+  @@index([status])
+  @@map("stocks")
+}
+
+model DailyQuote {
+  id           String   @id @default(cuid())
+  stockId      String
+  stock        Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  tradeDate    DateTime
+  open         Float
+  high         Float
+  low          Float
+  close        Float
+  preClose     Float?
+  change       Float?
+  changePct    Float?
+  volume       BigInt
+  amount       Float?
+  amplitude    Float?
+  turnoverRate Float?
+  ma5          Float?
+  ma10         Float?
+  ma20         Float?
+  ma50         Float?
+  ma200        Float?
+  rsi14        Float?
+  macd         Float?
+  macdSignal   Float?
+  macdHist     Float?
+  bbUpper      Float?
+  bbMiddle     Float?
+  bbLower      Float?
+  dataSource   String   @default("EASTMONEY")
+  createdAt    DateTime @default(now())
+
+  @@unique([stockId, tradeDate])
+  @@index([stockId, tradeDate])
+  @@map("daily_quotes")
+}
+
+model FinancialStatement {
+  id                   String   @id @default(cuid())
+  stockId              String
+  stock                Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  reportType           String
+  fiscalYear           Int
+  fiscalPeriod         Int
+  reportDate           DateTime
+  publishDate          DateTime?
+  currency             String   @default("CNY")
+  revenue              Float?
+  operatingCost        Float?
+  grossProfit          Float?
+  operatingProfit      Float?
+  totalProfit          Float?
+  netProfit            Float?
+  netProfitParent      Float?
+  eps                  Float?
+  dilutedEps           Float?
+  totalAssets          Float?
+  totalEquity          Float?
+  totalLiabilities     Float?
+  currentAssets        Float?
+  currentLiabilities   Float?
+  cash                 Float?
+  operatingCashFlow    Float?
+  investingCashFlow    Float?
+  financingCashFlow    Float?
+  freeCashFlow         Float?
+  roe                  Float?
+  roa                  Float?
+  grossMargin          Float?
+  netMargin            Float?
+  debtToEquity         Float?
+  currentRatio         Float?
+  quickRatio           Float?
+  revenueGrowthYoY     Float?
+  netProfitGrowthYoY   Float?
+  epsGrowthYoY         Float?
+  revenueGrowthQoQ     Float?
+  netProfitGrowthQoQ   Float?
+  rawJson              String?
+  dataSource           String   @default("EASTMONEY")
+  dataQuality          String   @default("UNKNOWN")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([stockId, reportType, fiscalYear, fiscalPeriod])
+  @@index([stockId, fiscalYear])
+  @@map("financial_statements")
+}
+
+model MarketIndex {
+  id         String           @id @default(cuid())
+  code       String           @unique
+  secid      String?
+  name       String
+  nameCn     String
+  exchangeId String
+  exchange   Exchange         @relation(fields: [exchangeId], references: [id])
+  lastValue  Float?
+  change     Float?
+  changePct  Float?
+  volume     BigInt?
+  amount     Float?
+  timestamp  DateTime?
+  isActive   Boolean          @default(true)
+  sortOrder  Int              @default(0)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  dailyValues IndexDailyValue[]
+
+  @@map("market_indexes")
+}
+
+model IndexDailyValue {
+  id        String      @id @default(cuid())
+  indexId   String
+  index     MarketIndex @relation(fields: [indexId], references: [id], onDelete: Cascade)
+  tradeDate DateTime
+  open      Float
+  high      Float
+  low       Float
+  close     Float
+  change    Float?
+  changePct Float?
+  volume    BigInt?
+  amount    Float?
+  createdAt DateTime    @default(now())
+
+  @@unique([indexId, tradeDate])
+  @@map("index_daily_values")
+}
+
+model NewsSource {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  nameCn    String
+  baseUrl   String
+  language  String   @default("zh-CN")
+  region    String   @default("CN")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  news      News[]
+
+  @@map("news_sources")
+}
+
+model News {
+  id              String      @id @default(cuid())
+  title           String
+  summary         String?
+  content         String?
+  url             String
+  urlHash         String      @unique
+  sourceId        String
+  source          NewsSource  @relation(fields: [sourceId], references: [id])
+  category        String      @default("MARKET")
+  sentiment       String      @default("NEUTRAL")
+  importance      String      @default("LOW")
+  publishedAt     DateTime
+  fetchedAt       DateTime    @default(now())
+  language        String      @default("zh-CN")
+  keywords        String?
+  stockLinks      NewsStock[]
+  createdByStockId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([publishedAt])
+  @@index([category])
+  @@map("news")
+}
+
+model NewsStock {
+  newsId  String
+  news    News   @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  stockId String
+  stock   Stock  @relation(fields: [stockId], references: [id], onDelete: Cascade)
+
+  @@id([newsId, stockId])
+  @@map("news_stocks")
+}
+
+model AnalysisResult {
+  id                    String   @id @default(cuid())
+  stockId               String
+  stock                 Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  analysisType          String
+  period                String
+  growthScore           Float?
+  financialHealthScore  Float?
+  valuationScore        Float?
+  momentumScore         Float?
+  riskScore             Float?
+  overallScore          Float?
+  confidence            Float?
+  factors               String?
+  risks                 String?
+  opportunities         String?
+  methodology           String?
+  dataPeriod            String?
+  aiSummary             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([stockId, analysisType, period])
+  @@index([overallScore])
+  @@map("analysis_results")
+}
+
+model GrowthEstimate {
+  id                String   @id @default(cuid())
+  stockId           String
+  stock             Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  bullishScenario   String
+  neutralScenario   String
+  bearishScenario   String
+  horizons           String?
+  methodology        String
+  assumptions        String?
+  dataQuality        String
+  keyDrivers         String?
+  keyRisks            String?
+  overallConfidence  Float
+  version            Int      @default(1)
+  createdAt          DateTime @default(now())
+
+  @@index([stockId, createdAt])
+  @@map("growth_estimates")
+}
+
+model Watchlist {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  userId      String          @default("default")
+  isDefault   Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  items       WatchlistItem[]
+
+  @@map("watchlists")
+}
+
+model WatchlistItem {
+  id          String    @id @default(cuid())
+  watchlistId String
+  watchlist   Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  stockId     String
+  stock       Stock     @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  addedAt     DateTime  @default(now())
+  note        String?
+
+  @@unique([watchlistId, stockId])
+  @@map("watchlist_items")
+}
+
+model DataSyncLog {
+  id             String    @id @default(cuid())
+  syncType       String
+  source         String
+  status         String
+  recordsTotal   Int       @default(0)
+  recordsSuccess Int       @default(0)
+  recordsFailed  Int       @default(0)
+  errorMessage   String?
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  durationMs     Int?
+
+  @@map("data_sync_logs")
+}
+
+model SystemConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_configs")
+}
